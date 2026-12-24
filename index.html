@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chess Notation Trainer</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg:#10151d; --panel:#1a2430; --panel2:#202d3b; --text:#eef3f8;
+    --muted:#a8b6c5; --accent:#83c5be; --light:#eee4cf; --dark:#77958a;
+    --good:#70d6a5; --bad:#ff8b8b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;padding:28px 16px;background:radial-gradient(ellipse at top,#243343 0,var(--bg) 60%);color:var(--text);font:16px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+  .app{width:min(100%,960px);margin:0 auto} header{margin-bottom:22px}
+  h1{margin:0 0 5px;font-size:clamp(1.8rem,5vw,2.5rem);letter-spacing:-.04em}
+  .subtitle{color:var(--muted);margin:0}
+  .layout{display:grid;grid-template-columns:minmax(280px,1.15fr) minmax(260px,.85fr);gap:22px;align-items:start}
+  .panel{background:var(--panel);border:1px solid #344354;border-radius:18px;padding:18px;box-shadow:0 18px 55px #0003}
+  .board-wrap{width:100%;max-width:620px;margin:0 auto}
+  .board{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;overflow:hidden;border-radius:8px;border:5px solid #354353;box-shadow:0 12px 35px #0005}
+  .square{position:relative;border:0;border-radius:0;padding:0;min-width:0;aspect-ratio:1;display:grid;place-items:center;cursor:pointer;color:#17212a;font:inherit;touch-action:manipulation}
+  .square.light{background:var(--light)} .square.dark{background:var(--dark)}
+  .square:focus-visible{outline:4px solid #f4c95d;outline-offset:-4px;z-index:2}
+  .square.target{box-shadow:inset 0 0 0 5px #f4c95d}
+  .square.selected{box-shadow:inset 0 0 0 6px #e6b94f}
+  .square.legal::after{content:"";width:25%;height:25%;border-radius:50%;background:#176b49a8;position:absolute}
+  .square.correct{box-shadow:inset 0 0 0 6px #238b62}
+  .square.wrong{animation:shake .22s linear;box-shadow:inset 0 0 0 6px #c84b55}
+  .piece{font-family:"Segoe UI Symbol","Noto Sans Symbols 2",serif;font-size:clamp(24px,6.5vw,54px);line-height:1;pointer-events:none;text-shadow:0 1px 1px #0003}
+  .piece.white{color:#fffdf5;-webkit-text-stroke:1px #27313a}.piece.black{color:#1a222a}
+  .side h2{font-size:1.1rem;margin:0 0 12px}
+  .mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px}
+  button,input{font:inherit;border-radius:10px;border:1px solid #435569;color:var(--text);background:var(--panel2)}
+  button{padding:10px 13px;cursor:pointer;transition:.15s ease}
+  button:hover{border-color:var(--accent);transform:translateY(-1px)}
+  button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  .mode-switch button{font-size:.9rem}
+  .mode-switch button.active,.primary{background:var(--accent);color:#10201f;border-color:var(--accent);font-weight:750}
+  .prompt-card{padding:18px;border-radius:14px;background:#101922;border:1px solid #344454;margin:12px 0}
+  .eyebrow{color:var(--muted);font-size:.75rem;text-transform:uppercase;letter-spacing:.12em;font-weight:750}
+  .prompt{font-size:clamp(2rem,7vw,3.3rem);font-weight:850;letter-spacing:.03em;line-height:1.15;margin-top:5px}
+  .view-label{display:inline-block;margin-top:10px;padding:4px 12px;border-radius:99px;font-weight:750;border:2px solid #8b9bab}
+  .view-label.white{background:#fffdf5;color:#1a222a}
+  .view-label.black{background:#05080b;color:#fff}
+  .instruction{color:var(--muted);min-height:48px}
+  .feedback{min-height:28px;margin:12px 0;font-weight:700}
+  .feedback.good{color:var(--good)}.feedback.bad{color:var(--bad)}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:18px}
+  .stat{background:var(--panel2);border-radius:11px;padding:10px;text-align:center}
+  .stat strong{display:block;font-size:1.35rem}.stat span{color:var(--muted);font-size:.75rem}
+  .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:15px}
+  .help{margin-top:17px;color:var(--muted);font-size:.86rem}
+  .help strong{color:var(--text)}
+  .rank-note{text-align:center;color:var(--muted);font-size:.8rem;margin-top:8px}
+  @keyframes shake{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+  @media(max-width:760px){body{padding:18px 12px}.layout{grid-template-columns:1fr}.panel{padding:14px}.side{order:-1}.board-wrap{max-width:560px}}
+  /* Board fits both the width and the height of any screen */
+  .board-wrap{width:min(100%,max(220px,calc(100vh - 300px)));max-width:none}
+  @supports (height:100svh){.board-wrap{width:min(100%,max(220px,calc(100svh - 300px)))}}
+  .board{width:100%;grid-template-rows:repeat(8,minmax(0,1fr));container-type:inline-size;background:var(--dark)}
+  .square{-webkit-appearance:none;appearance:none;margin:0;border:0;aspect-ratio:auto;width:100%;height:100%;min-height:0;overflow:hidden;transition:none}
+  .square:hover{transform:none}
+  .piece{font-size:7vmin;font-size:9cqw}
+  .layout>*{min-width:0}
+  .layout{grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr)}
+  header{margin-bottom:12px}
+  .prompt-card{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 14px;margin:4px 0}
+  .prompt{font-size:2.2rem;margin:0}.view-label{margin:0}
+  .feedback{margin:4px 0;min-height:24px;font-size:.95rem}
+  @media(max-width:760px){
+    body{padding:10px 8px}.layout{grid-template-columns:minmax(0,1fr)}.side{order:0}.panel{padding:10px}
+    h1{font-size:1.35rem}.subtitle{display:none}
+  }
+  @media(orientation:landscape) and (max-height:600px){
+    body{padding:8px}header{display:none}.layout{grid-template-columns:minmax(0,1fr)}
+    .board-panel{display:grid;grid-template-columns:minmax(150px,1fr) auto;gap:12px;align-items:center;padding:8px}
+    .board-wrap{width:min(calc(100vh - 34px),60vw)}
+    @supports (height:100svh){.board-wrap{width:min(calc(100svh - 34px),60vw)}}
+    .rank-note{display:none}.side{order:0}
+  }
+  body{padding-bottom:max(12px,env(safe-area-inset-bottom));padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
+  .board{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  .square.draggable{touch-action:none;cursor:grab}
+  .square.dragging .piece{opacity:.25}
+  .piece.ghost{position:fixed;z-index:20;transform:translate(-50%,-50%) scale(1.15);cursor:grabbing}
+  .dots-toggle{display:flex;align-items:center;gap:8px;min-height:36px;cursor:pointer;font-size:.9rem}
+  .dots-toggle[hidden]{display:none}
+  .dots-toggle input{width:20px;height:20px;margin:0;accent-color:var(--accent)}
+  .board.no-dots .square.legal::after{display:none}
+</style>
+</head>
+<body>
+<main class="app">
+  <header><h1>Chess Notation Trainer</h1><p class="subtitle">Learn to read chess coordinates and recognize moves from algebraic notation.</p></header>
+  <div class="layout">
+    <section class="panel board-panel">
+      <div class="challenge">
+      <div class="eyebrow" id="modeEyebrow">Find this square</div>
+      <div class="prompt-card"><div class="prompt" id="prompt">e4</div><div class="view-label" id="viewLabel"></div></div>
+      <label class="dots-toggle" id="dotsLabel" hidden><input type="checkbox" id="dotsToggle" checked> Show legal move dots</label>
+      <div id="feedback" class="feedback" aria-live="polite"></div>
+      </div>
+      <div class="board-wrap">
+        <div id="board" class="board" role="group" aria-label="Chessboard"></div>
+        <div class="rank-note" id="rankNote"></div>
+      </div>
+    </section>
+    <aside class="panel side">
+      <h2>Choose a training mode</h2>
+      <div class="mode-switch">
+        <button id="findMode" class="active" type="button">Notation → Square</button>
+        <button id="moveMode" type="button">Notation → Move</button>
+      </div>
+      <p class="instruction" id="instruction">Click the matching square on the board.</p>
+      <div class="actions">
+        <button id="nextBtn" class="primary" type="button">New challenge</button>
+        <button id="hintBtn" type="button">Show hint</button>
+        <button id="resetBtn" type="button">Reset score</button>
+      </div>
+      <div class="stats">
+        <div class="stat"><strong id="score">0</strong><span>Correct</span></div>
+        <div class="stat"><strong id="streak">0</strong><span>Streak</span></div>
+        <div class="stat"><strong id="accuracy">—</strong><span>Accuracy</span></div>
+      </div>
+      <div class="help" id="helpText"></div>
+    </aside>
+  </div>
+</main>
+<script>
+(() => {
+  "use strict";
+  const files = "abcdefgh";
+  const glyph = {K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",P:"♙",p:"♟"};
+  const boardEl = document.getElementById("board");
+  const promptEl = document.getElementById("prompt");
+  const instructionEl = document.getElementById("instruction");
+  const feedbackEl = document.getElementById("feedback");
+  let mode = "find", target = "e4", score = 0, attempts = 0, streak = 0;
+  let locked = false, selected = null, moveTask = null, position = new Map();
+  let side = "white", timer = null;
+
+  const nameAt = (x,y) => files[x] + (y+1);
+  const coords = name => [files.indexOf(name[0]), Number(name[1])-1];
+  const inside = (x,y) => x>=0 && x<8 && y>=0 && y<8;
+  const key = (x,y) => y*8+x;
+  const pieceFor = type => side==="white" ? type : type.toLowerCase();
+
+  function possibleMoves(type, from) {
+    const [x,y] = coords(from), result = [];
+    const add = (a,b) => { if (inside(a,b)) result.push(nameAt(a,b)); };
+    if (type === "N") {
+      for (const [dx,dy] of [[1,2],[2,1],[2,-1],[1,-2],[-1,-2],[-2,-1],[-2,1],[-1,2]]) add(x+dx,y+dy);
+    } else if (type === "K") {
+      for (let dx=-1;dx<=1;dx++) for(let dy=-1;dy<=1;dy++) if(dx||dy) add(x+dx,y+dy);
+    } else {
+      const dirs = type==="R" ? [[1,0],[-1,0],[0,1],[0,-1]]
+        : type==="B" ? [[1,1],[1,-1],[-1,1],[-1,-1]]
+        : [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+      for (const [dx,dy] of dirs) for(let step=1;step<8;step++) {
+        const a=x+dx*step,b=y+dy*step; if(!inside(a,b)) break; add(a,b);
+      }
+    }
+    return result;
+  }
+  function randomSquare() {
+    return nameAt(Math.floor(Math.random()*8),Math.floor(Math.random()*8));
+  }
+  function makeFindPosition() {
+    position = new Map();
+    const pieces = ["P","P","P","P","p","p","p","p","N","n","B","b","R","r","Q","q"];
+    const occupied = new Set();
+    while(occupied.size<8) {
+      const x=Math.floor(Math.random()*8), y=1+Math.floor(Math.random()*6);
+      occupied.add(key(x,y));
+    }
+    [...occupied].forEach(idx=>position.set(idx,pieces.splice(Math.floor(Math.random()*pieces.length),1)[0]));
+  }
+  function makeMoveTask() {
+    const types = ["N","R","B","Q","K"];
+    const type = types[Math.floor(Math.random()*types.length)];
+    let from, destinations;
+    do { from=randomSquare(); destinations=possibleMoves(type,from); } while(!destinations.length);
+    const to=destinations[Math.floor(Math.random()*destinations.length)];
+    moveTask={type,from,to};
+    position=new Map([[key(...coords(from)),pieceFor(type)]]);
+    target=to;
+  }
+  function drawBoard() {
+    boardEl.innerHTML="";
+    for(let row=0;row<8;row++) for(let col=0;col<8;col++) {
+      const x = side==="white" ? col : 7-col;
+      const y = side==="white" ? 7-row : row;
+      const name=nameAt(x,y);
+      const btn=document.createElement("button");
+      btn.type="button"; btn.className="square "+((row+col)%2===0?"light":"dark");
+      btn.dataset.square=name; btn.setAttribute("aria-label","Chess square"); btn.title="Chess square";
+      const pieceCode=position.get(key(x,y));
+      if(pieceCode) {
+        const p=document.createElement("span");
+        p.className="piece "+(pieceCode===pieceCode.toUpperCase()?"white":"black");
+        p.textContent=glyph[pieceCode]+"\uFE0E"; btn.appendChild(p);
+      }
+      if(mode==="move" && selected===name) btn.classList.add("selected");
+      if(mode==="move" && selected && possibleMoves(moveTask.type,selected).includes(name)) btn.classList.add("legal");
+      if(mode==="move" && name===moveTask.from && pieceCode) {
+        btn.classList.add("draggable");
+        btn.addEventListener("pointerdown",startDrag);
+      }
+      btn.addEventListener("click",()=>{ if(!suppressClick) handleClick(name,btn); });
+      boardEl.appendChild(btn);
+    }
+  }
+  let drag = null, suppressClick = false;
+  function startDrag(e) {
+    if(locked || drag || !e.isPrimary || e.button!==0) return;
+    e.preventDefault();
+    drag={id:e.pointerId,origin:e.currentTarget,x:e.clientX,y:e.clientY,ghost:null};
+  }
+  function endDrag() {
+    drag?.ghost?.remove();
+    drag?.origin.classList.remove("dragging");
+    drag=null;
+  }
+  window.addEventListener("pointermove",e=>{
+    if(!drag || e.pointerId!==drag.id) return;
+    if(!drag.ghost) {
+      if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6) return;
+      const piece=drag.origin.querySelector(".piece");
+      drag.ghost=piece.cloneNode(true);
+      drag.ghost.classList.add("ghost");
+      drag.ghost.style.fontSize=getComputedStyle(piece).fontSize;
+      document.body.appendChild(drag.ghost);
+      drag.origin.classList.add("dragging","selected");
+      const moves=possibleMoves(moveTask.type,moveTask.from);
+      for(const el of boardEl.children) if(moves.includes(el.dataset.square)) el.classList.add("legal");
+    }
+    drag.ghost.style.left=e.clientX+"px";
+    drag.ghost.style.top=e.clientY+"px";
+  });
+  window.addEventListener("pointerup",e=>{
+    if(!drag || e.pointerId!==drag.id) return;
+    const dragged=!!drag.ghost;
+    endDrag();
+    if(!dragged) return; // a plain tap: the click handler deals with it
+    suppressClick=true; window.setTimeout(()=>{suppressClick=false;},0);
+    const name=document.elementFromPoint(e.clientX,e.clientY)?.closest(".square")?.dataset.square;
+    selected=moveTask.from; drawBoard();
+    if(name && name!==moveTask.from) handleClick(name,[...boardEl.children].find(el=>el.dataset.square===name));
+  });
+  window.addEventListener("pointercancel",e=>{
+    if(drag && e.pointerId===drag.id) { endDrag(); drawBoard(); }
+  });
+  function updateStats() {
+    document.getElementById("score").textContent=score;
+    document.getElementById("streak").textContent=streak;
+    document.getElementById("accuracy").textContent=attempts?Math.round(score/attempts*100)+"%":"—";
+  }
+  function feedback(text,kind="") { feedbackEl.textContent=text; feedbackEl.className="feedback "+kind; }
+  function nextRound() {
+    window.clearTimeout(timer); endDrag();
+    locked=false; selected=null;
+    side = Math.random()<0.5 ? "white" : "black";
+    const sideName = side==="white" ? "White" : "Black";
+    const label=document.getElementById("viewLabel");
+    label.textContent="Viewing as "+sideName; label.className="view-label "+side;
+    document.getElementById("rankNote").textContent=sideName+" is at the bottom of the board";
+    if(mode==="find") {
+      target=randomSquare(); makeFindPosition();
+      promptEl.textContent=target;
+      document.getElementById("modeEyebrow").textContent="Find this square";
+      instructionEl.textContent="Click the square named by the coordinate. Check which side you’re viewing from.";
+      document.getElementById("helpText").innerHTML="<strong>Coordinate reminder:</strong> As White, files run a–h from left to right and rank 1 is at the bottom. As Black, files run h–a from left to right and rank 8 is at the bottom.";
+    } else {
+      makeMoveTask();
+      promptEl.textContent=moveTask.type+moveTask.to;
+      document.getElementById("modeEyebrow").textContent="Play the move shown";
+      instructionEl.textContent="Drag the piece to the square named in the notation, or tap the piece and then the square.";
+      document.getElementById("helpText").innerHTML="<strong>Reading a move:</strong> The capital letter identifies the piece (N = knight, B = bishop, R = rook, Q = queen, K = king), for both White and Black. The coordinate is its destination. A square keeps the same name from either side.";
+    }
+    document.getElementById("dotsLabel").hidden=mode!=="move";
+    feedback(""); drawBoard();
+  }
+  function switchMode(next) {
+    mode=next;
+    document.getElementById("findMode").classList.toggle("active",mode==="find");
+    document.getElementById("moveMode").classList.toggle("active",mode==="move");
+    nextRound();
+  }
+  function record(ok, btn) {
+    attempts++;
+    if(ok) {
+      score++; streak++; locked=true; btn?.classList.add("correct");
+      feedback("Correct! "+(mode==="find"?target:moveTask.type+moveTask.to)+" — well played.","good");
+      updateStats(); timer=window.setTimeout(nextRound,950);
+    } else {
+      streak=0; btn?.classList.add("wrong");
+      feedback(mode==="find"?"Not that square. Check the file and rank.":"Not quite. Select the indicated piece and move it to the notation's destination.","bad");
+      updateStats(); if(btn) window.setTimeout(()=>btn.classList.remove("wrong"),350);
+    }
+  }
+  function handleClick(name,btn) {
+    if(locked) return;
+    if(mode==="find") { record(name===target,btn); return; }
+    if(selected===null) {
+      if(name!==moveTask.from) { feedback("Select the piece first — there is only one movable piece on the board.","bad"); return; }
+      selected=name; feedback("Piece selected. Now move it to "+moveTask.to+"."); drawBoard(); return;
+    }
+    if(name===selected) { selected=null; feedback("Selection cleared."); drawBoard(); return; }
+    if(name===moveTask.to) {
+      position.delete(key(...coords(moveTask.from)));
+      position.set(key(...coords(moveTask.to)),pieceFor(moveTask.type));
+      selected=null; drawBoard();
+      record(true,[...boardEl.children].find(el=>el.dataset.square===name)); return;
+    }
+    record(false,btn);
+  }
+  const dotsToggle=document.getElementById("dotsToggle");
+  try { dotsToggle.checked=localStorage.getItem("chessTrainerDots")!=="off"; } catch {}
+  function applyDots() { boardEl.classList.toggle("no-dots",!dotsToggle.checked); }
+  dotsToggle.addEventListener("change",()=>{
+    applyDots();
+    try { localStorage.setItem("chessTrainerDots",dotsToggle.checked?"on":"off"); } catch {}
+  });
+  applyDots();
+  document.getElementById("findMode").addEventListener("click",()=>switchMode("find"));
+  document.getElementById("moveMode").addEventListener("click",()=>switchMode("move"));
+  document.getElementById("nextBtn").addEventListener("click",nextRound);
+  document.getElementById("hintBtn").addEventListener("click",()=>{
+    if(mode==="find") feedback("Hint: the file is "+target[0].toUpperCase()+" and the rank is "+target[1]+".");
+    else feedback("Hint: move the "+({N:"knight",B:"bishop",R:"rook",Q:"queen",K:"king"})[moveTask.type]+" to "+moveTask.to+".");
+  });
+  document.getElementById("resetBtn").addEventListener("click",()=>{score=attempts=streak=0;updateStats();nextRound();});
+  nextRound(); updateStats();
+})();
+</script>
+</body>
+</html>
