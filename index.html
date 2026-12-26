@@ -32,6 +32,7 @@
   .piece.white{color:#fffdf5;-webkit-text-stroke:1px #27313a}.piece.black{color:#1a222a}
   .side h2{font-size:1.1rem;margin:0 0 12px}
   .mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px}
+  .view-switch{grid-template-columns:repeat(3,1fr)}
   button,input{font:inherit;border-radius:10px;border:1px solid #435569;color:var(--text);background:var(--panel2)}
   button{padding:10px 13px;cursor:pointer;transition:.15s ease}
   button:hover{border-color:var(--accent);transform:translateY(-1px)}
@@ -108,6 +109,12 @@
       </div>
     </section>
     <aside class="panel side">
+      <h2>Board view</h2>
+      <div class="mode-switch view-switch" role="group" aria-label="Board view">
+        <button type="button" data-view="random">Random</button>
+        <button type="button" data-view="white">White</button>
+        <button type="button" data-view="black">Black</button>
+      </div>
       <h2>Choose a training mode</h2>
       <div class="mode-switch">
         <button id="findMode" class="active" type="button">Notation → Square</button>
@@ -140,6 +147,11 @@
   let mode = "find", target = "e4", score = 0, attempts = 0, streak = 0;
   let locked = false, selected = null, moveTask = null, position = new Map();
   let side = "white", timer = null;
+  let viewPref = "random";
+  try {
+    const saved = localStorage.getItem("chessTrainerView");
+    if (saved === "white" || saved === "black") viewPref = saved;
+  } catch {}
 
   const nameAt = (x,y) => files[x] + (y+1);
   const coords = name => [files.indexOf(name[0]), Number(name[1])-1];
@@ -261,7 +273,7 @@
   function nextRound() {
     window.clearTimeout(timer); endDrag();
     locked=false; selected=null;
-    side = Math.random()<0.5 ? "white" : "black";
+    side = viewPref === "random" ? (Math.random()<0.5 ? "white" : "black") : viewPref;
     const sideName = side==="white" ? "White" : "Black";
     const label=document.getElementById("viewLabel");
     label.textContent="Viewing as "+sideName; label.className="view-label "+side;
@@ -324,6 +336,21 @@
     try { localStorage.setItem("chessTrainerDots",dotsToggle.checked?"on":"off"); } catch {}
   });
   applyDots();
+  const viewButtons=document.querySelectorAll("[data-view]");
+  function showViewPref() {
+    viewButtons.forEach(b=>{
+      const on=b.dataset.view===viewPref;
+      b.classList.toggle("active",on);
+      b.setAttribute("aria-pressed",on);
+    });
+  }
+  viewButtons.forEach(b=>b.addEventListener("click",()=>{
+    viewPref=b.dataset.view;
+    try { localStorage.setItem("chessTrainerView",viewPref); } catch {}
+    showViewPref();
+    nextRound();
+  }));
+  showViewPref();
   document.getElementById("findMode").addEventListener("click",()=>switchMode("find"));
   document.getElementById("moveMode").addEventListener("click",()=>switchMode("move"));
   document.getElementById("nextBtn").addEventListener("click",nextRound);
